@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ConstructStock Mobile</title>
+    
+    <!-- Configurações de App para Telemóvel -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/1162/1162258.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: 'Inter', sans-serif; }
+        .tab-active { color: #f97316 !important; }
+        .tab-active i { transform: scale(1.1); }
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); }
+        @media (max-width: 1024px) { .main-content { padding-bottom: 100px; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <!-- Navegação (Mobile: Fundo | Desktop: Lateral) -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-slate-900 text-white flex justify-around p-4 z-[100] lg:top-0 lg:bottom-auto lg:flex-col lg:w-64 lg:h-screen lg:justify-start lg:gap-6 lg:p-8">
+        <div class="hidden lg:flex items-center gap-3 mb-10">
+            <div class="bg-orange-500 p-2 rounded-xl"><i data-lucide="hard-hat"></i></div>
+            <h1 class="font-black text-xl tracking-tighter">STOCK<span class="text-orange-500">PRO</span></h1>
+        </div>
+        
+        <button onclick="changeTab('dash')" id="btn-dash" class="flex flex-col lg:flex-row items-center gap-2 text-slate-500 tab-active transition-all">
+            <i data-lucide="layout-dashboard"></i> <span class="text-[10px] lg:text-sm font-bold uppercase">Painel</span>
+        </button>
+        <button onclick="changeTab('inv')" id="btn-inv" class="flex flex-col lg:flex-row items-center gap-2 text-slate-500 transition-all">
+            <i data-lucide="package"></i> <span class="text-[10px] lg:text-sm font-bold uppercase">Estoque</span>
+        </button>
+        <button onclick="changeTab('mov')" id="btn-mov" class="flex flex-col lg:flex-row items-center gap-2 text-slate-500 transition-all">
+            <i data-lucide="arrow-left-right"></i> <span class="text-[10px] lg:text-sm font-bold uppercase">Mover</span>
+        </button>
+    </nav>
+
+    <main class="lg:ml-64 p-4 lg:p-10 main-content">
+        <!-- Dashboard -->
+        <section id="tab-dash" class="tab-content space-y-6">
+            <header>
+                <h2 class="text-3xl font-black text-slate-800 tracking-tight">Painel</h2>
+                <p id="date-display" class="text-slate-400 font-medium text-sm"></p>
+            </header>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100">
+                    <p class="text-[10px] font-black text-slate-400 uppercase mb-1">Alertas</p>
+                    <h3 id="dash-alerts-count" class="text-4xl font-black text-rose-500">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100">
+                    <p class="text-[10px] font-black text-slate-400 uppercase mb-1">Total Itens</p>
+                    <h3 id="dash-items-count" class="text-4xl font-black text-slate-800">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100">
+                <h4 class="font-bold mb-4 flex items-center gap-2 text-rose-500"><i data-lucide="alert-circle" size="18"></i> Reposição Necessária</h4>
+                <div id="alerts-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- Estoque -->
+        <section id="tab-inv" class="tab-content hidden space-y-4">
+            <div class="flex gap-2 sticky top-0 bg-slate-50/80 backdrop-blur-md py-2 z-10">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300" size="18"></i>
+                    <input type="text" onkeyup="filterInventory(this.value)" placeholder="Procurar material..." class="w-full pl-12 pr-4 py-4 rounded-2xl bg-white border-none shadow-sm focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+                <button onclick="openAddModal()" class="bg-slate-900 text-white p-4 rounded-2xl shadow-lg active:scale-90 transition-transform"><i data-lucide="plus"></i></button>
+            </div>
+            <div id="inventory-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- Movimentar -->
+        <section id="tab-mov" class="tab-content hidden max-w-md mx-auto">
+            <div class="bg-white p-8 rounded-[2.5rem] shadow-xl border border-slate-100 space-y-6">
+                <div class="flex bg-slate-100 p-1.5 rounded-2xl">
+                    <button id="mode-out" onclick="setMode('SAIDA')" class="flex-1 py-4 rounded-xl font-bold bg-white text-orange-600 shadow-sm">SAÍDA</button>
+                    <button id="mode-in" onclick="setMode('ENTRADA')" class="flex-1 py-4 rounded-xl font-bold text-slate-400">ENTRADA</button>
+                </div>
+                <div class="space-y-4">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase ml-2">Material</label>
+                    <select id="mov-select" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none font-bold">
+                        <option value="">Selecionar...</option>
+                    </select>
+                    
+                    <label class="block text-[10px] font-black text-slate-400 uppercase ml-2">Quantidade</label>
+                    <input type="number" id="mov-qty" placeholder="0" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none text-2xl font-black">
+                    
+                    <label class="block text-[10px] font-black text-slate-400 uppercase ml-2">Responsável</label>
+                    <input type="text" id="mov-resp" placeholder="Nome do encarregado" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none">
+                    
+                    <button onclick="processMovement()" class="w-full py-5 bg-slate-900 text-white rounded-3xl font-black text-lg shadow-xl active:scale-95 transition-all mt-4">CONFIRMAR</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Adicionar -->
+    <div id="add-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[200] hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2.5rem] p-8 space-y-5 shadow-2xl">
+            <h3 class="text-xl font-black uppercase tracking-tight text-slate-800">Novo Item</h3>
+            <div class="space-y-3">
+                <input id="new-name" type="text" placeholder="Nome do Material" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none">
+                <div class="grid grid-cols-2 gap-4">
+                    <input id="new-uni" type="text" placeholder="Unid (m, un, kg)" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none">
+                    <input id="new-min" type="number" placeholder="Estoque Mín" class="w-full p-4 bg-slate-50 rounded-2xl border-none focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+            </div>
+            <div class="flex gap-4 pt-4">
+                <button onclick="closeAddModal()" class="flex-1 font-bold text-slate-400">Cancelar</button>
+                <button onclick="createNewItem()" class="flex-1 py-4 bg-orange-500 text-white rounded-2xl font-black shadow-lg shadow-orange-500/30">CRIAR</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Gestão de Dados (LocalStorage)
+        let inventory = JSON.parse(localStorage.getItem('cs_pro_db')) || [
+            { id: 1, nome: "Cimento CP II 50kg", uni: "Saco", qtd: 24, min: 10 },
+            { id: 2, nome: "Tubo PVC 110mm", uni: "Vara", qtd: 8, min: 15 }
+        ];
+
+        let currentMode = 'SAIDA';
+
+        function sync() {
+            localStorage.setItem('cs_pro_db', JSON.stringify(inventory));
+            renderAll();
+        }
+
+        function changeTab(id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('tab-active'));
+            
+            document.getElementById('tab-' + id).classList.remove('hidden');
+            document.getElementById('btn-' + id).classList.add('tab-active');
+            renderAll();
+        }
+
+        function renderAll() {
+            // Dashboard
+            const alerts = inventory.filter(i => i.qtd <= i.min);
+            document.getElementById('dash-alerts-count').innerText = alerts.length;
+            document.getElementById('dash-items-count').innerText = inventory.length;
+            
+            const alertList = document.getElementById('alerts-list');
+            alertList.innerHTML = alerts.length ? '' : '<p class="text-slate-300 italic text-sm text-center py-6">Tudo em conformidade.</p>';
+            alerts.forEach(i => {
+                alertList.innerHTML += `
+                    <div class="flex justify-between items-center p-4 bg-rose-50 rounded-2xl border border-rose-100">
+                        <span class="font-bold text-sm text-slate-700">${i.nome}</span>
+                        <div class="text-right">
+                            <span class="block font-black text-rose-600 text-lg">${i.qtd}</span>
+                            <span class="block text-[8px] font-bold text-rose-300 uppercase">MÍN: ${i.min}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Estoque Grid
+            const grid = document.getElementById('inventory-grid');
+            grid.innerHTML = inventory.map(i => `
+                <div class="bg-white p-5 rounded-[2rem] shadow-sm border border-slate-100 flex flex-col justify-between">
+                    <div class="flex justify-between items-start">
+                        <h4 class="font-bold text-slate-800 leading-tight">${i.nome}</h4>
+                        <button onclick="removeItem(${i.id})" class="text-slate-200 hover:text-rose-500"><i data-lucide="trash-2" size="16"></i></button>
+                    </div>
+                    <div class="flex justify-between items-end mt-4">
+                        <div>
+                            <p class="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Estoque Atual</p>
+                            <p class="text-3xl font-black ${i.qtd <= i.min ? 'text-rose-500' : 'text-slate-900'}">${i.qtd} <span class="text-xs font-bold text-slate-300 uppercase">${i.uni}</span></p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            // Select para Movimentação
+            const sel = document.getElementById('mov-select');
+            const currentSel = sel.value;
+            sel.innerHTML = '<option value="">Selecionar Material...</option>' + 
+                            inventory.map(i => `<option value="${i.id}">${i.nome}</option>`).join('');
+            sel.value = currentSel;
+
+            lucide.createIcons();
+        }
+
+        // Funções de Ação
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode-out').className = mode === 'SAIDA' ? 'flex-1 py-4 rounded-xl font-bold bg-white text-orange-600 shadow-sm' : 'flex-1 py-4 rounded-xl font-bold text-slate-400';
+            document.getElementById('mode-in').className = mode === 'ENTRADA' ? 'flex-1 py-4 rounded-xl font-bold bg-white text-emerald-600 shadow-sm' : 'flex-1 py-4 rounded-xl font-bold text-slate-400';
+            document.getElementById('mov-resp').style.display = mode === 'SAIDA' ? 'block' : 'none';
+        }
+
+        function processMovement() {
+            const id = parseInt(document.getElementById('mov-select').value);
+            const qty = parseInt(document.getElementById('mov-qty').value);
+            if(!id || !qty || qty <= 0) return alert("Quantidade inválida!");
+
+            const item = inventory.find(i => i.id === id);
+            if(currentMode === 'SAIDA') {
+                if(item.qtd < qty) {
+                    if(!confirm("Estoque insuficiente! Confirmar saída negativa?")) return;
+                }
+                item.qtd -= qty;
+            } else {
+                item.qtd += qty;
+            }
+
+            document.getElementById('mov-qty').value = '';
+            document.getElementById('mov-resp').value = '';
+            sync();
+            alert("Registado com sucesso!");
+        }
+
+        function createNewItem() {
+            const nome = document.getElementById('new-name').value;
+            const uni = document.getElementById('new-uni').value || 'un';
+            const min = parseInt(document.getElementById('new-min').value) || 0;
+            
+            if(!nome) return alert("Nome é obrigatório!");
+            inventory.push({ id: Date.now(), nome, uni, qtd: 0, min });
+            
+            document.getElementById('new-name').value = '';
+            document.getElementById('new-uni').value = '';
+            document.getElementById('new-min').value = '';
+            
+            closeAddModal();
+            sync();
+        }
+
+        function removeItem(id) {
+            if(confirm("Deseja eliminar este material do sistema?")) {
+                inventory = inventory.filter(i => i.id !== id);
+                sync();
+            }
+        }
+
+        function filterInventory(q) {
+            const cards = document.querySelectorAll('#inventory-grid > div');
+            cards.forEach(c => c.style.display = c.innerText.toLowerCase().includes(q.toLowerCase()) ? '' : 'none');
+        }
+
+        function openAddModal() { document.getElementById('add-modal').style.display = 'flex'; }
+        function closeAddModal() { document.getElementById('add-modal').style.display = 'none'; }
+
+        window.onload = () => {
+            document.getElementById('date-display').innerText = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' });
+            renderAll();
+        };
+    </script>
+</body>
+</html>
